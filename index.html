@@ -207,9 +207,21 @@ function ordenarKits(kits){return[...(kits||[])].sort((a,b)=>(a.qty||0)-(b.qty||
 const TAXA_D={shopee:[{n:'Comissão',v:20,obs:'Automático por faixa de preço — edite em ⚙️ Taxas Automáticas'},{n:'Nota Fiscal',v:6.76},{n:'Afiliados',v:2.8},{n:'Ads',v:3.5},{n:'Cupom',v:1.5},{n:'Of. Relâmpago',v:0.3},{n:'Campanha',v:3.5},{n:'Leve+Por',v:0.2},{n:'Live/Vídeo',v:0.15},{n:'Mão de Obra',v:1.5}],shein:[{n:'Comissão',v:16},{n:'Nota Fiscal',v:7.3},{n:'Campanha',v:20},{n:'Of. Relâmpago',v:0.3},{n:'Cupom',v:1.67},{n:'Leve+Por',v:0.1},{n:'Mão de Obra',v:1.5}],ml_classico:[{n:'Comissão',v:14},{n:'Nota Fiscal',v:11.07},{n:'Afiliados',v:1},{n:'Ads Produto',v:5},{n:'Ads Perfil',v:1.3},{n:'Cupom',v:1.3},{n:'Of. Relâmpago',v:0.3},{n:'Estoque Full (ML Full)',v:0,obs:'Preencha se usar estoque Full'},{n:'Frete Full (ML Full)',v:0,obs:'Preencha se usar frete Full'},{n:'Mão de Obra',v:1.5}],ml_premium:[{n:'Comissão',v:19},{n:'Nota Fiscal',v:11.07},{n:'Afiliados',v:1},{n:'Ads Produto',v:5},{n:'Ads Perfil',v:1.3},{n:'Cupom',v:1.3},{n:'Of. Relâmpago',v:0.3},{n:'Estoque Full (ML Full)',v:0,obs:'Preencha se usar estoque Full'},{n:'Frete Full (ML Full)',v:0,obs:'Preencha se usar frete Full'},{n:'Mão de Obra',v:1.5}],tiktok:[{n:'Comissão',v:6,obs:'Automático por faixa de preço — edite em ⚙️ Taxas Automáticas'},{n:'Taxa Frete%',v:6},{n:'Ads',v:5},{n:'Campanha',v:5},{n:'Afiliados',v:7},{n:'Cupom',v:0.9},{n:'Leve+Por',v:0.2},{n:'Nota Fiscal',v:7.3},{n:'Mão de Obra',v:1.5}]};
 const TF_D={shopee:[{n:'Taxa Fixa',v:4.5,obs:'Automático por faixa de preço — edite em ⚙️ Taxas Automáticas'},{n:'Embal. K3',v:0.1},{n:'Embal. K5',v:0.1},{n:'Embal. K10',v:0.13}],shein:[{n:'Frete K3/5',v:4},{n:'Frete K10',v:5},{n:'Embal. K3',v:0.1},{n:'Embal. K5',v:0.1},{n:'Embal. K10',v:0.13}],ml_classico:[{n:'Embal. K3',v:0.1},{n:'Embal. K5',v:0.1},{n:'Embal. K10',v:0.13}],ml_premium:[{n:'Embal. K3',v:0.1},{n:'Embal. K5',v:0.1},{n:'Embal. K10',v:0.13}],tiktok:[{n:'Taxa Fixa',v:4,obs:'Automático por faixa de preço — edite em ⚙️ Taxas Automáticas'},{n:'Live/Vídeo',v:0.5},{n:'Embal. K3',v:0.1},{n:'Embal. K5',v:0.1},{n:'Embal. K10',v:0.13}]};
 const COLORS=['#2d6a4f','#6d28d9','#c2410c','#0369a1','#be185d'];
-const ML_FRETE=[[0.3,[5.65,6.55,7.75,12.35,14.35,16.45,18.45,20.95]],[0.5,[5.95,6.65,7.85,13.25,15.45,17.65,19.85,22.55]],[1.0,[6.05,6.75,7.95,13.85,16.15,18.45,20.75,23.65]],[1.5,[6.15,6.85,8.05,14.15,16.45,18.85,21.15,24.65]],[2.0,[6.25,6.95,8.15,14.45,16.85,19.25,21.65,24.65]],[3.0,[6.35,7.95,8.55,15.75,18.35,21.05,23.65,26.25]],[4.0,[6.45,8.15,8.95,17.05,19.85,22.65,25.55,28.35]],[5.0,[6.55,8.35,9.75,18.45,21.55,24.65,27.75,30.75]],[6.0,[6.65,8.55,9.95,25.45,28.55,32.65,35.75,39.75]],[7.0,[6.75,8.75,10.15,27.05,31.05,36.05,40.05,44.05]],[8.0,[6.85,8.95,10.35,28.85,33.65,38.45,43.25,48.05]],[9.0,[6.95,9.15,10.55,29.65,34.55,39.55,44.45,49.35]],[11.0,[7.05,9.55,10.95,41.25,48.05,54.95,61.75,68.65]],[13.0,[7.15,9.95,11.35,42.15,49.25,56.25,63.25,70.25]],[15.0,[7.25,10.15,11.55,45.05,52.45,59.95,67.45,74.95]],[17.0,[7.35,10.35,11.75,48.55,56.05,63.55,70.75,78.65]],[20.0,[7.55,10.75,12.15,53.05,63.85,72.95,82.05,91.15]],[25.0,[7.75,11.25,12.65,58.35,75.05,84.75,95.35,105.95]],[30.0,[7.95,11.75,13.15,63.75,75.45,85.55,96.25,106.95]]];
+const ML_FRETE=[[0.3,[5.65,6.85,8.15,12.95,14.95,16.95,19.05,21.65]],[0.5,[5.95,6.95,8.25,13.85,16.15,18.15,20.45,23.25]],[1,[6.05,7.15,8.45,14.45,16.85,19.05,21.35,24.45]],[1.5,[6.15,7.35,8.65,14.75,17.15,19.45,21.75,25.45]],[2,[6.25,7.45,8.75,15.05,17.65,19.85,22.25,25.55]],[3,[6.35,8.65,9.15,16.45,19.15,21.65,24.35,27.05]],[4,[6.45,8.75,9.75,17.85,20.75,23.35,26.35,29.25]],[5,[6.55,8.85,10.25,19.75,22.85,26.05,29.25,32.45]],[6,[6.65,8.95,10.35,25.95,29.15,33.35,36.45,40.85]],[7,[6.75,9.05,10.45,27.55,31.65,36.75,40.85,45.25]],[8,[6.85,9.25,10.55,29.45,34.35,39.25,44.15,49.35]],[9,[6.95,9.35,10.65,30.25,35.25,40.35,45.35,50.75]],[10,[7.05,9.45,10.85,38.25,45.05,51.95,58.75,65.85]],[11,[7.05,9.65,11.05,41.65,48.55,55.45,62.35,69.35]],[13,[7.15,10.05,11.45,42.55,49.75,56.85,63.85,70.95]],[15,[7.25,10.25,11.65,45.55,52.95,60.55,68.15,75.65]],[17,[7.35,10.45,11.85,48.95,56.55,64.05,71.35,79.35]],[20,[7.45,10.65,12.05,55.15,64.35,73.55,82.75,91.95]],[25,[7.65,11.05,12.25,64.55,75.75,85.45,96.25,106.85]],[30,[7.75,11.25,12.45,66.45,76.05,86.25,97.15,107.85]],[40,[7.85,11.45,12.65,68.35,79.65,89.75,100.05,107.95]],[50,[7.95,11.65,12.85,70.95,81.85,92.85,103.45,111.65]],[60,[8.05,11.85,13.05,75.55,87.25,99.05,110.25,119.05]],[70,[8.15,12.05,13.25,78.35,90.45,102.55,114.15,123.25]]];
 const ML_FAIXAS=[18.99,48.99,78.99,99.99,119.99,149.99,199.99,Infinity];
-function calcFreteML(kg,p){if(!kg||kg<=0||!p||p<=0)return 0;const fi=ML_FAIXAS.findIndex(f=>p<=f);const l=ML_FRETE.find(([pm])=>kg<=pm)||ML_FRETE[ML_FRETE.length-1];return l[1][fi>=0?fi:7]||0;}
+// Tabela de frete do vendedor (reputação verde, valores 2026 de fontes de mercado — confira no ML). Outras reputações:
+// abaixo de R$79 a verde tem ~30% de desconto, amarela ~20%, laranja/vermelha 0%; de R$79 em diante: verde 50%, amarela 40%, laranja/vermelha 0%.
+function calcFreteML(kg,p,rep){
+  if(!kg||kg<=0||!p||p<=0) return 0;
+  const fi=ML_FAIXAS.findIndex(f=>p<=f);const col=fi>=0?fi:7;
+  const l=ML_FRETE.find(([pm])=>kg<=pm)||ML_FRETE[ML_FRETE.length-1];
+  let v=l[1][col]||0;
+  if(rep==='amarela') v*=col<=2?0.8/0.7:1.2;
+  else if(rep==='laranja') v*=col<=2?1/0.7:2;
+  v=Math.round(v*100)/100;
+  if(col===0) v=Math.min(v,Math.round(p*50)/100); // até R$18,99 o frete é limitado a 50% do preço
+  return v;
+}
 // Faixas de comissão/taxa fixa automáticas — editáveis em "⚙️ Taxas Automáticas" (sidebar).
 // Qualquer plataforma que tenha faixas aqui passa a calcular Comissão e Taxa Fixa sozinha pelo preço.
 // Plataformas SEM faixas continuam usando o valor digitado por cliente na aba Taxas.
@@ -531,7 +543,7 @@ function calcPrecoIdeal(custo,platId,taxas,pesoKg,kitQty,cliente,curva,tipoProdu
       }
       tf+=v;
     }
-    const frML=(platId==='ml_classico'||platId==='ml_premium')?(t.freteManual!=null?t.freteManual:0):0;
+    const frML=(platId==='ml_classico'||platId==='ml_premium')?(t.freteManual!=null?t.freteManual:(pesoKg>0?calcFreteML(pesoKg,p,t.reputacao):0)):0;
     tf+=frML;
     tf-=comPct*cupomFixoShopee(platId,t,kitQty); // desconto do cupom na base da comissão (Shopee)
     tpFinal=tp;tfFinal=tf;
@@ -589,8 +601,8 @@ function calcR(preco,custo,platId,taxas,pesoKg,kitQty){
   }
   let freteML=0;
   if(platId==='ml_classico'||platId==='ml_premium'){
-    // Frete ML: somente o valor digitado no kit (sem cálculo automático); vazio = R$ 0
-    freteML=t.freteManual!=null?t.freteManual:0;
+    // Frete ML: valor digitado no kit, se houver; senão a tabela do ML pelo peso, preço e reputação da loja
+    freteML=t.freteManual!=null?t.freteManual:(pesoKg>0?calcFreteML(pesoKg,preco,t.reputacao):0);
     totalFixa+=freteML;fixaDetail.push({n:'Frete ML',v:freteML,val:freteML});
   }
   // Arredondar cada taxa (como já é exibida) e somar os valores arredondados —
@@ -963,7 +975,7 @@ async function setFreteML(pid,cid,pl,qty,val){
   const v=String(val).replace(',','.').trim();
   if(v===''){ if(k.frete_ml){delete k.frete_ml[pl];if(!Object.keys(k.frete_ml).length) delete k.frete_ml;} }
   else { if(!k.frete_ml) k.frete_ml={}; k.frete_ml[pl]=Math.max(0,Math.round((parseFloat(v)||0)*100)/100); }
-  try{await saveProduct(p,cli.id);toast(v===''?'Frete ML removido':'✅ Frete ML salvo');}
+  try{await saveProduct(p,cli.id);toast(v===''?'Frete ML voltou ao automático':'✅ Frete ML salvo');}
   catch(err){toast('⚠️ ERRO ao salvar: '+(err.message||'falha'),'error');}
   render();
 }
@@ -1083,7 +1095,7 @@ function renderKitCardHTML(p,c,pl,k,bestLucro,worstLucro,precoOverride){
       </div>
       <div style="height:3px"></div>
       ${r2.percDetail.map(d=>`<div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:${taxaKitInfo(k,pl,'perc',d.n)?'#92400e':'var(--text3)'}">${d.n} <span style="font-size:9px">(${d.v.toFixed(1)}%)</span>${taxaKitInfo(k,pl,'perc',d.n)?' <span title="Valor ajustado só neste kit" style="font-size:9px">✏️</span>':''}</span><span data-perctax style="font-family:var(--mono);color:var(--text3)">R$${d.val.toFixed(2)}</span></div>`).join('')}
-      ${r2.fixaDetail.map(d=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 0"><span style="color:${taxaKitInfo(k,pl,'fixas',d.n)?'#92400e':'var(--text3)'}">${d.n}${taxaKitInfo(k,pl,'fixas',d.n)?' <span title="Valor ajustado só neste kit" style="font-size:9px">✏️</span>':''}${/^Frete ML/.test(d.n)?` <input type="number" step="0.01" min="0" title="Digite o frete que o Mercado Livre mostra para este kit" placeholder="R$" value="${k.frete_ml?.[pl]??''}" onclick="event.stopPropagation()" onchange="setFreteML('${p.id}','${c.id}','${pl}',${k.qty},this.value)" style="width:64px;font-size:10px;padding:1px 4px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text)"/>`:''}</span><span data-fixtax style="font-family:var(--mono);color:var(--text3)">R$${d.val.toFixed(2)}</span></div>`).join('')}
+      ${r2.fixaDetail.map(d=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 0"><span style="color:${taxaKitInfo(k,pl,'fixas',d.n)?'#92400e':'var(--text3)'}">${d.n}${taxaKitInfo(k,pl,'fixas',d.n)?' <span title="Valor ajustado só neste kit" style="font-size:9px">✏️</span>':''}${/^Frete ML/.test(d.n)?` <input type="number" step="0.01" min="0" title="Frete calculado pela tabela do ML (reputação da loja). Digite um valor para usar o frete que o ML mostra neste kit; apague para voltar ao automático." placeholder="${k.frete_ml?.[pl]==null?Number(d.v||0).toFixed(2).replace('.',','):'R$'}" value="${k.frete_ml?.[pl]??''}" onclick="event.stopPropagation()" onchange="setFreteML('${p.id}','${c.id}','${pl}',${k.qty},this.value)" style="width:64px;font-size:10px;padding:1px 4px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text)"/>`:''}</span><span data-fixtax style="font-family:var(--mono);color:var(--text3)">R$${d.val.toFixed(2)}</span></div>`).join('')}
       ${(()=>{const a=contaAjustesKit(k,pl);return`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0 2px">
         <span style="font-size:10px;color:#92400e">${a.off?`${a.off} desativada${a.off>1?'s':''}`:''}${a.off&&a.ed?' · ':''}${a.ed?`${a.ed} ajustada${a.ed>1?'s':''}`:''}</span>
         <button class="btn btn-outline" style="font-size:10px;padding:2px 8px" onclick="openTaxasKit('${p.id}','${c.id}','${pl}',${k.qty})" title="Desativar ou mudar taxas só neste kit">⚙️ Taxas deste kit</button></div>`;})()}
@@ -1483,6 +1495,13 @@ function renderConfig(c){
         ${PLATS.map(pl=>{const validada=statusPorPlat[pl.id]!==false;const desativada=platsDesativadas.includes(pl.id);return`<div style="opacity:${desativada?.4:1}"><div class="form-label" style="margin-bottom:6px">${pl.label}${desativada?' 🚫':''}</div><div class="tgl-group"><button class="tgl-btn ${validada?'on':''}" ${desativada?'disabled':''} onclick="${desativada?'':`updStatusPlat('${pl.id}',true)`}">✅ Validada</button><button class="tgl-btn ${!validada?'on':''}" ${desativada?'disabled':''} onclick="${desativada?'':`updStatusPlat('${pl.id}',false)`}">🆕 Nova</button></div></div>`;}).join('')}
       </div>
     </div>
+    <div class="config-card">
+      <div class="config-title">Mercado Livre — reputação do vendedor</div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:10px">O frete que o ML cobra do vendedor muda conforme a reputação da loja. O sistema usa a tabela do ML e aplica o desconto da reputação escolhida, valendo para Clássico e Premium. Um frete digitado à mão em um kit continua tendo prioridade.</div>
+      <select class="taxa-input" style="width:100%;max-width:340px;text-align:left" onchange="setReputacaoML(this.value)">
+        ${[['verde','🟢 Verde / MercadoLíder / sem reputação'],['amarela','🟡 Amarela'],['laranja','🟠 Laranja ou 🔴 Vermelha']].map(([v,l])=>`<option value="${v}" ${((c.taxas?.ml_classico?.reputacao)||'verde')===v?'selected':''}>${l}</option>`).join('')}
+      </select>
+    </div>
     <div style="font-size:11px;color:var(--text3);margin:4px 0 8px">Margem ideal — "PN" = Produto Novo, sem histórico de vendas em nenhum extrato importado ainda. O tipo de cada SKU (Fabricação/Revenda) é definido no próprio cadastro do produto.</div>
     ${tabelaMargem('fabricacao','validada','Fabricação','🔨')}
     ${tabelaMargem('fabricacao','nova','Fabricação','🔨')}
@@ -1569,7 +1588,7 @@ function updateCalc(){
         const tf=(trP&&tfAuto)?trP.taxaFixa+t.fixas.filter(r=>!isTaxaFixaAuto(r.n)).reduce((s,r)=>s+(r.v||0),0):t.fixas.reduce((s,r)=>s+(r.v||0),0);
         const comPctA=((trP&&comAuto)?trP.comissao:0)/100+t.perc.filter(r=>baseDescontaCupom(r.n)&&!((trP&&comAuto)&&isComissaoAuto(r.n))).reduce((s,r)=>s+(r.v||0),0)/100;
         const tfX=tf-comPctA*cupomFixoShopee(platSel,t);
-        const fr=(platSel==='ml_classico'||platSel==='ml_premium')?(t.freteManual!=null?t.freteManual:0):0;
+        const fr=(platSel==='ml_classico'||platSel==='ml_premium')?(t.freteManual!=null?t.freteManual:(peso>0?calcFreteML(peso,p,t.reputacao):0)):0;
         const d=1-tp-ma;if(d<=0)break;
         const p2=(custo+tfX+fr)/d;if(!isFinite(p2)||p2<=0)break;
         if(Math.abs(p2-p)<0.01)break;p=p2;
@@ -2004,6 +2023,11 @@ function updTaxaKits(pl,tipo,i,qtyOrAll){
     if(idx>=0)taxa.kits.splice(idx,1);else taxa.kits.push(qty);
   }
   renderTab();
+}
+async function setReputacaoML(v){
+  const c=gc();if(!c) return;
+  for(const pl of ['ml_classico','ml_premium']){ if(c.taxas?.[pl]) c.taxas[pl].reputacao=v==='verde'?undefined:v; }
+  await saveTaxas();render();
 }
 async function saveTaxas(){const c=gc();const{error}=await sb.from('prec_clients').update({taxas:c.taxas}).eq('id',c.id);if(error){console.error('Erro ao salvar taxas:',error);toast('⚠️ ERRO ao salvar taxas: '+error.message,'error');return;}toast('✅ Taxas salvas no banco!');}
 function setRegraTipo(t){gc().regra_tipo=t;renderTab();}
