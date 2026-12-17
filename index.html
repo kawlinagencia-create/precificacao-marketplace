@@ -814,7 +814,10 @@ function updateSearch(){
 function renderDash(c){
   const allFull=allRes(c);
   if(!allFull.length)return`<div class="empty"><div style="font-size:32px;opacity:.3;margin-bottom:12px">📊</div><div style="font-size:13px;font-weight:500;color:var(--text2)">Sem dados</div></div>`;
-  const all=applyFilter(allFull);
+  const all0=applyFilter(allFull);
+  const dashDir=ST.dashSort?.dir||null;
+  const all=dashDir?[...all0].sort((a,b)=>(dashDir==='asc'?1:-1)*String(a.p.sku||'').localeCompare(String(b.p.sku||''),'pt-BR',{numeric:true})):all0;
+  const setaDashSku=dashDir==='asc'?'↑':dashDir==='desc'?'↓':'↕';
   // KPIs baseados no filtro ativo
   const base=all.length?all:allFull;
   const total=base.length,verm=base.filter(x=>x.cor==='r').length,grn=base.filter(x=>x.cor==='g').length;
@@ -842,7 +845,7 @@ function renderDash(c){
   </div>
   <div class="sec"><div class="sec-head"><div class="sec-title">Todos os produtos ${all.length!==allFull.length?`<span class="badge badge-gray" style="margin-left:6px">${all.length} filtrados</span>`:''}</div><div class="sec-line"></div></div>
     <div class="table-scroll"><table class="data-table">
-      <thead><tr><th></th><th>SKU</th><th>Produto</th><th>Plataforma</th>${showMLTipo?'<th>Tipo ML</th>':''}<th>Kit</th><th>Preço</th><th>Custo</th><th>Total Taxas</th><th>Lucro R$</th><th>R$/peça</th><th>Margem %</th></tr></thead>
+      <thead><tr><th></th><th style="cursor:pointer;user-select:none" onclick="ST.dashSort={dir:ST.dashSort?.dir==='asc'?'desc':'asc'};renderTab()" title="Ordenar por SKU (crescente/decrescente)">SKU <span style="opacity:.6">${setaDashSku}</span></th><th>Produto</th><th>Plataforma</th>${showMLTipo?'<th>Tipo ML</th>':''}<th>Kit</th><th>Preço</th><th>Custo</th><th>Total Taxas</th><th>Lucro R$</th><th>R$/peça</th><th>Margem %</th></tr></thead>
       <tbody>${all.map(x=>{
         const tipContent=x.r.percDetail&&x.r.fixaDetail?
           [...x.r.percDetail,...x.r.fixaDetail].filter(d=>d.val>0).map(d=>{
@@ -1513,6 +1516,11 @@ function renderConfig(c){
       ⚠️ Quando o lucro fica <b>negativo</b> (prejuízo), aparece um aviso extra além do vermelho.
     </div>
     <button class="btn btn-primary" onclick="saveConfig()">Salvar configurações</button>
+    <div style="margin-top:18px;padding:12px;border:1px solid var(--border);border-radius:10px">
+      <div style="font-weight:700;margin-bottom:4px">📷 Fotos dos produtos</div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Reduz o peso das fotos já enviadas (vale para todos os clientes) para economizar tráfego do Supabase. Os originais não são apagados.</div>
+      <button class="btn" onclick="otimizarFotosAntigas()">🗜️ Otimizar fotos antigas</button>
+    </div>
   </div>`;
 }
 
@@ -1720,7 +1728,7 @@ function renderModal(){
         <div><div class="form-label" style="margin-bottom:6px">Foto</div>
           <div class="foto-upload" onclick="document.getElementById('foto-input').click()">${p.foto_url?`<img src="${p.foto_url}" style="width:100%;height:100%;object-fit:cover"/>`:`<div class="foto-txt">📷<br/>Adicionar foto</div>`}</div>
           <input type="file" id="foto-input" accept="image/*" style="display:none" onchange="handleFoto(this)"/>
-          ${p.foto_url?`<button onclick="ST.modal.p.foto_url=null;render()" style="width:90px;margin-top:4px;font-size:10px;padding:3px;border:1px solid var(--border);border-radius:5px;background:transparent;cursor:pointer;color:var(--text3)">Remover</button>`:''}
+          ${p.foto_url?`<button onclick="reenquadrarFoto()" style="width:90px;margin-top:4px;font-size:10px;padding:3px;border:1px solid var(--border);border-radius:5px;background:transparent;cursor:pointer">✂️ Enquadrar</button><button onclick="ST.modal.p.foto_url=null;render()" style="width:90px;margin-top:4px;font-size:10px;padding:3px;border:1px solid var(--border);border-radius:5px;background:transparent;cursor:pointer;color:var(--text3)">Remover</button>`:''}
         </div>
         <div style="flex:1">
           <div class="form-row"><div class="form-group"><div class="form-label">SKU</div><input class="form-input" id="p-sku" value="${p.sku||''}" placeholder="001" oninput="ST.modal.p.sku=this.value"/></div><div class="form-group"><div class="form-label">Nome</div><input class="form-input" id="p-nome" value="${p.nome||''}" placeholder="ex: Calçola Comfort" oninput="ST.modal.p.nome=this.value"/></div></div>
@@ -2109,13 +2117,121 @@ function closeModal(e){
   }
   ST.modal=null;render();
 }
-async function handleFoto(input){
-  const file=input.files[0];if(!file)return;
-  const ext=file.name.split('.').pop();const path=`produtos/${Date.now()}.${ext}`;
-  const{data,error}=await sb.storage.from('product-images').upload(path,file,{upsert:true});
+/* ===== FOTOS: enquadramento (estilo foto de perfil) + compressão ===== */
+const FOTO_SAIDA=600, FOTO_QUALIDADE=0.82;
+function fmtKB(b){return b>=1048576?(b/1048576).toFixed(2)+' MB':Math.round(b/1024)+' KB';}
+function abrirCrop(src,onDone){
+  const S=320;
+  const img=new Image();
+  img.onerror=()=>toast('Não foi possível abrir essa imagem','error');
+  img.onload=()=>{
+    const w=img.naturalWidth,h=img.naturalHeight;
+    const min=Math.max(S/w,S/h);
+    let z=1,ox=(S-w*min)/2,oy=(S-h*min)/2;
+    const ov=document.createElement('div');
+    ov.id='crop-ov';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML=`<div style="background:var(--surface,#fff);border-radius:14px;padding:16px;width:352px;max-width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)">
+      <div style="font-weight:700;margin-bottom:4px">Enquadrar foto</div>
+      <div style="font-size:11px;color:var(--text3,#777);margin-bottom:10px">Arraste para posicionar e use o controle para aproximar.</div>
+      <canvas id="crop-cv" width="${S}" height="${S}" style="width:${S}px;max-width:100%;border-radius:10px;touch-action:none;cursor:grab;display:block;background:#fff"></canvas>
+      <div style="display:flex;align-items:center;gap:8px;margin:12px 0">
+        <span style="font-size:12px">−</span>
+        <input id="crop-z" type="range" min="1" max="4" step="0.01" value="1" style="flex:1">
+        <span style="font-size:12px">+</span>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn" id="crop-cancel" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="crop-ok" type="button">Usar foto</button>
+      </div></div>`;
+    document.body.appendChild(ov);
+    const cv=ov.querySelector('#crop-cv'),cx=cv.getContext('2d');
+    const clamp=()=>{const s=min*z;ox=Math.min(0,Math.max(S-w*s,ox));oy=Math.min(0,Math.max(S-h*s,oy));};
+    const draw=(ctx,k)=>{const s=min*z*k;ctx.fillStyle='#fff';ctx.fillRect(0,0,S*k,S*k);ctx.drawImage(img,ox*k,oy*k,w*s,h*s);};
+    const paint=()=>{clamp();draw(cx,1);
+      cx.strokeStyle='rgba(255,255,255,.55)';cx.lineWidth=1;
+      for(const t of[S/3,2*S/3]){cx.beginPath();cx.moveTo(t,0);cx.lineTo(t,S);cx.moveTo(0,t);cx.lineTo(S,t);cx.stroke();}};
+    paint();
+    let drag=null;
+    cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,ox,oy};cv.style.cursor='grabbing';});
+    cv.addEventListener('pointermove',e=>{if(!drag)return;const r=S/cv.getBoundingClientRect().width;ox=drag.ox+(e.clientX-drag.x)*r;oy=drag.oy+(e.clientY-drag.y)*r;paint();});
+    const end=()=>{drag=null;cv.style.cursor='grab';};
+    cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+    const setZ=nz=>{nz=Math.min(4,Math.max(1,nz));const f=nz/z;const c=S/2;ox=c-(c-ox)*f;oy=c-(c-oy)*f;z=nz;ov.querySelector('#crop-z').value=z;paint();};
+    ov.querySelector('#crop-z').addEventListener('input',e=>setZ(parseFloat(e.target.value)));
+    cv.addEventListener('wheel',e=>{e.preventDefault();setZ(z*(e.deltaY<0?1.06:1/1.06));},{passive:false});
+    const fechar=()=>{ov.remove();};
+    ov.querySelector('#crop-cancel').onclick=fechar;
+    ov.querySelector('#crop-ok').onclick=()=>{
+      const out=document.createElement('canvas');out.width=out.height=FOTO_SAIDA;
+      draw(out.getContext('2d'),FOTO_SAIDA/S);
+      out.toBlob(b=>{fechar();if(!b){toast('Erro ao processar a foto','error');return;}onDone(b);},'image/jpeg',FOTO_QUALIDADE);
+    };
+  };
+  img.src=src;
+}
+async function salvarFotoBlob(blob){
+  const path=`produtos/${Date.now()}.jpg`;
+  const{error}=await sb.storage.from('product-images').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000',upsert:false});
   if(error){toast('Erro ao enviar foto','error');return;}
   const{data:{publicUrl}}=sb.storage.from('product-images').getPublicUrl(path);
   ST.modal.p.foto_url=publicUrl;render();
+  toast('📷 Foto pronta ('+fmtKB(blob.size)+')');
+}
+function handleFoto(input){
+  const file=input.files[0];if(!file)return;
+  const url=URL.createObjectURL(file);
+  input.value='';
+  abrirCrop(url,salvarFotoBlob);
+}
+async function reenquadrarFoto(){
+  const u=ST.modal&&ST.modal.p&&ST.modal.p.foto_url;if(!u)return;
+  try{
+    const r=await fetch(u);const b=await r.blob();
+    abrirCrop(URL.createObjectURL(b),salvarFotoBlob);
+  }catch(e){toast('Não foi possível abrir a foto atual. Envie a foto de novo.','error');}
+}
+/* Otimiza fotos antigas: baixa, reduz (máx 800px), sobe novo .jpg e troca foto_url. Não apaga os originais. */
+async function otimizarFotosAntigas(){
+  if(!confirm('Otimizar as fotos já enviadas (todos os clientes)?\n\nCada foto pesada será reduzida e salva como novo arquivo; os produtos passam a usar a versão leve. As fotos originais NÃO são apagadas.'))return;
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML='<div style="background:var(--surface,#fff);border-radius:14px;padding:18px;width:360px;max-width:100%"><div style="font-weight:700;margin-bottom:8px">Otimizando fotos…</div><div id="otm-msg" style="font-size:13px;margin-bottom:10px">Buscando produtos…</div><div style="height:8px;background:#e5e7eb;border-radius:6px;overflow:hidden"><div id="otm-bar" style="height:100%;width:0;background:var(--accent,#7c3aed)"></div></div><div style="text-align:right;margin-top:12px"><button class="btn" id="otm-x" style="display:none">Fechar</button></div></div>';
+  document.body.appendChild(ov);
+  const msg=ov.querySelector('#otm-msg'),bar=ov.querySelector('#otm-bar');
+  let cancel=false;
+  try{
+    const{data:rows,error}=await sb.from('prec_products').select('id,foto_url').not('foto_url','is',null);
+    if(error)throw error;
+    const urls=[...new Set((rows||[]).map(r=>r.foto_url).filter(u=>u&&u.includes('/product-images/')))];
+    let feitas=0,puladas=0,falhas=0,antes=0,depois=0;
+    for(let i=0;i<urls.length;i++){
+      const u=urls[i];
+      msg.textContent=`Foto ${i+1} de ${urls.length}…`;bar.style.width=(i/urls.length*100)+'%';
+      try{
+        const b=await (await fetch(u,{cache:'no-store'})).blob();
+        if(b.size<=120*1024&&b.type==='image/jpeg'){puladas++;continue;}
+        const bm=await createImageBitmap(b);
+        const k=Math.min(1,800/Math.max(bm.width,bm.height));
+        const cw=Math.round(bm.width*k),ch=Math.round(bm.height*k);
+        const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;
+        const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cw,ch);g.drawImage(bm,0,0,cw,ch);
+        const nb=await new Promise(r=>cv.toBlob(r,'image/jpeg',FOTO_QUALIDADE));
+        if(!nb||nb.size>=b.size*0.9){puladas++;continue;}
+        const path=`produtos/opt_${Date.now()}_${i}.jpg`;
+        const up=await sb.storage.from('product-images').upload(path,nb,{contentType:'image/jpeg',cacheControl:'31536000',upsert:false});
+        if(up.error)throw up.error;
+        const nu=sb.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+        const{error:e2}=await sb.from('prec_products').update({foto_url:nu}).eq('foto_url',u);
+        if(e2)throw e2;
+        for(const c of ST.clients)for(const p of(c.produtos||[]))if(p.foto_url===u)p.foto_url=nu;
+        feitas++;antes+=b.size;depois+=nb.size;
+      }catch(e){console.error('otimizar',u,e);falhas++;}
+    }
+    bar.style.width='100%';
+    msg.innerHTML=`Concluído.<br>✅ ${feitas} otimizadas (${fmtKB(antes)} → ${fmtKB(depois)})<br>⏭️ ${puladas} já estavam leves<br>${falhas?'⚠️ '+falhas+' com erro (veja o console)':''}`;
+  }catch(e){msg.textContent='Erro: '+(e.message||e);}
+  const x=ov.querySelector('#otm-x');x.style.display='';x.onclick=()=>{ov.remove();render();};
 }
 function formatMoneyInput(el){
   const v=parseFloat(el.value);
