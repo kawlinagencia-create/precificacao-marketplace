@@ -681,6 +681,18 @@ function dashLinhas(c){
   return dir?[...all].sort((a,b)=>(dir==='asc'?1:-1)*String(a.p.sku||'').localeCompare(String(b.p.sku||''),'pt-BR',{numeric:true})):all;
 }
 function dashMostraTipoML(){return !ST.filter.plat||['ml','ml_classico','ml_premium'].includes(ST.filter.plat);}
+// Kit com custo e sem Preço Atual salvo: usa o Preço Ideal como sugestão, igual ao card da aba Produtos
+function comSugestao(x,c){
+  if(x.r||!x.k||!x.pl||x.k.precos?.[x.pl]>0||!(x.k.custos?.[x.pl]>0)) return x;
+  const{p,pl,k}=x,tx=txK(c.taxas,k,pl),curva=getCurvaProduto(p,pl,k.qty),tipo=tipoDoProduto(p);
+  const ideal=calcPrecoIdeal(k.custos[pl],pl,tx,k.peso_kg||0,k.qty,c,curva,tipo);
+  const r=ideal?calcR(ideal.preco,k.custos[pl],pl,tx,k.peso_kg||0,k.qty):null;
+  return r?{p,pl,k,r,cor:cor(r,k.qty,c,curva,tipo,pl),sugerido:true}:x;
+}
+async function confirmarPrecoSugerido(pid,cid,plat,kitQty,preco){
+  await saveInlineEditPreco(pid,cid,plat,kitQty,preco);
+  renderTab();
+}
 function dashRowHTML(x){
   const isML=x.pl==='ml_classico'||x.pl==='ml_premium',po=PLATS.find(p=>p.id===x.pl);
   const tr='<span style="color:var(--text3)">—</span>';
@@ -701,7 +713,7 @@ function dashRowHTML(x){
   const linha=(d,perc)=>d.val>0?`<div class="tip-row"><span>${d.n} ${perc?`(${d.v.toFixed(1)}%)`:''}</span><span>R$${d.val.toFixed(2)}</span></div>`:'';
   const tip=x.r.percDetail.map(d=>linha(d,true)).join('')+x.r.fixaDetail.map(d=>linha(d,false)).join('')+`<div class="tip-row"><span>Total</span><span>R$${x.r.tax.toFixed(2)}</span></div>`;
   return`<tr>${ini}
-    <td class="mono">R$${x.r.preco.toFixed(2)}</td>
+    <td class="mono">R$${x.r.preco.toFixed(2)}${x.sugerido?`<div style="font-family:var(--font);font-size:10px;color:#92400e;font-weight:600;white-space:nowrap" title="O Preço Atual está vazio. Este é o Preço Ideal, o mesmo que aparece no card. Não entra nos indicadores até ser salvo.">sugerido, não salvo</div>`:''}</td>
     <td class="mono">R$${x.r.custo.toFixed(2)}</td>
     <td><div class="tip-wrap" onmouseenter="positionTip(event)"><span class="mono" style="color:var(--text3);border-bottom:1px dashed var(--text3)">R$${x.r.tax.toFixed(2)}</span><div class="tip">${tip}</div></div></td>
     <td><span class="lv lv-${x.cor}">R$${x.r.lucro.toFixed(2)}</span></td>
@@ -762,7 +774,7 @@ function onFilterInput(v,prefix){
   const c=gc();if(!c)return;
   if(t==='dashboard'){
     const tbody=document.querySelector('#content .data-table tbody');
-    if(tbody) tbody.innerHTML=dashLinhas(c).map(dashRowHTML).join('');
+    if(tbody) tbody.innerHTML=dashLinhas(c).map(x=>dashRowHTML(comSugestao(x,c))).join('');
   } else {renderTab();setTimeout(()=>{const el=document.getElementById('filter-sku-'+prefix);if(el){el.focus();el.setSelectionRange(v.length,v.length);}},0);}
 }
 function bestR(p,c){let best=null,bc=null;const pri={g:2,r:1};const tipoP=tipoDoProduto(p);for(const pl of(p.plataformas||[]))for(const k of(p.kits||[])){const r=calcR(k.precos?.[pl],k.custos?.[pl],pl,txK(c.taxas,k,pl),k.peso_kg||0,k.qty);if(r){const co=cor(r,k.qty,c,getCurvaProduto(p,pl,k.qty),tipoP,pl);if(!best||(pri[co]||0)>(pri[bc]||0)){best=r;bc=co;}}}return{r:best,cor:bc};}
@@ -893,10 +905,10 @@ function renderDash(c){
     <div class="kpi ${grn<total/2?'warn':'success'}"><div class="kpi-label">No verde${filterLabel}</div><div class="kpi-val">${grn}</div><div class="kpi-sub">${total?Math.round(grn/total*100):0}% do total</div></div>
     <div class="kpi"><div class="kpi-label">Produtos</div><div class="kpi-val">${c.produtos.length}</div><div class="kpi-sub">${[...new Set(all.map(x=>x.pl))].length} plataformas</div></div>
   </div>
-  <div class="sec"><div class="sec-head"><div class="sec-title">Todos os produtos ${linhas.length!==totLinhas?`<span class="badge badge-gray" style="margin-left:6px">${linhas.length} filtrados</span>`:''}${incompletas?`<span class="badge badge-gray" style="margin-left:6px" title="Aparecem na lista, mas não entram na margem média nem nos outros indicadores">${incompletas} com cadastro incompleto</span>`:''}</div><div class="sec-line"></div></div>
+  <div class="sec"><div class="sec-head"><div class="sec-title">Todos os produtos ${linhas.length!==totLinhas?`<span class="badge badge-gray" style="margin-left:6px">${linhas.length} filtrados</span>`:''}${incompletas?`<span class="badge badge-gray" style="margin-left:6px" title="Aparecem na lista, mas não entram na margem média nem nos outros indicadores">${incompletas} sem Preço Atual salvo</span>`:''}</div><div class="sec-line"></div></div>
     <div class="table-scroll"><table class="data-table">
       <thead><tr><th></th><th style="cursor:pointer;user-select:none" onclick="ST.dashSort={dir:ST.dashSort?.dir==='asc'?'desc':'asc'};renderTab()" title="Ordenar por SKU (crescente/decrescente)">SKU <span style="opacity:.6">${setaDashSku}</span></th><th>Produto</th><th>Plataforma</th>${showMLTipo?'<th>Tipo ML</th>':''}<th>Kit</th><th>Preço</th><th>Custo</th><th>Total Taxas</th><th>Lucro R$</th><th>R$/peça</th><th>Margem %</th></tr></thead>
-      <tbody>${linhas.map(dashRowHTML).join('')}</tbody>
+      <tbody>${linhas.map(x=>dashRowHTML(comSugestao(x,c))).join('')}</tbody>
     </table></div>
   </div>
   ${prej.length?`<div class="sec"><div class="sec-head"><div class="sec-title" style="color:var(--danger)">🔧 Oportunidades de ajuste (${Object.keys(prejPorProd).length})</div><div class="sec-line"></div></div>
@@ -1116,6 +1128,10 @@ function renderKitCardHTML(p,c,pl,k,bestLucro,worstLucro,precoOverride){
         <span style="color:var(--text2)">Preço Atual</span>
         <span class="preco-inline-display" id="pd-${p.id}-${pl}-${k.qty}" onclick="startInlineEditPreco(this,'${p.id}','${c.id}','${pl}',${k.qty},${r2.preco})" style="font-family:var(--mono);font-weight:600;cursor:pointer;border-bottom:1px dashed var(--text3);padding:1px 3px;border-radius:3px" title="Clique para editar">R$${r2.preco.toFixed(2)}</span>
       </div>
+      ${precoOverride!=null?`<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#fef3c7;border-radius:6px;padding:4px 6px">
+        <span style="font-size:10px;color:#92400e;font-weight:600">Sugerido, não salvo</span>
+        <button class="btn btn-outline" style="font-size:10px;padding:2px 8px" title="Salvar este valor como Preço Atual" onclick="confirmarPrecoSugerido('${p.id}','${c.id}','${pl}',${k.qty},${r2.preco})">✓ Salvar</button>
+      </div>`:''}
       <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--border)">
         <span style="color:var(--text2)" title="Preço de teste — não conta no histórico de alterações, só o Preço Atual conta">🧪 Preço Teste</span>
         <span class="preco-inline-display" id="pdt-${p.id}-${pl}-${k.qty}" onclick="startInlineEditPrecoTeste(this,'${p.id}','${c.id}','${pl}',${k.qty})" style="font-family:var(--mono);font-weight:600;cursor:pointer;border-bottom:1px dashed var(--text3);padding:1px 3px;border-radius:3px;color:var(--accent-text)" title="Clique para editar">${k.precos_teste?.[pl]?`R$${Number(k.precos_teste[pl]).toFixed(2)}`:'—'}</span>
