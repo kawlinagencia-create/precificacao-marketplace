@@ -665,6 +665,49 @@ function cor(r,qty,c,curva,tipoProduto,platId){
 function allRes(c){const out=[];for(const p of c.produtos){const tipoP=tipoDoProduto(p);for(const pl of(p.plataformas||[]))for(const k of(p.kits||[])){const r=calcR(k.precos?.[pl],k.custos?.[pl],pl,txK(c.taxas,k,pl),k.peso_kg||0,k.qty);if(r)out.push({p,pl,k,r,cor:cor(r,k.qty,c,getCurvaProduto(p,pl,k.qty),tipoP,pl)});}}return out;}
 // allPlats: todas as plataformas onde pelo menos 1 produto está cadastrado (mesmo sem dados)
 function allPlats(c){const s=new Set();for(const p of c.produtos)for(const pl of(p.plataformas||[]))s.add(pl);return[...s];}
+// Dashboard: TODAS as combinações cadastradas (produto × plataforma × kit), inclusive as sem preço/custo (r=null).
+// Os indicadores (margem média, no verde etc.) continuam usando só allRes, que tem apenas as completas.
+function allDash(c){
+  const ok=new Map();for(const x of allRes(c)){if(!ok.has(x.k))ok.set(x.k,{});ok.get(x.k)[x.pl]=x;}
+  const out=[];
+  for(const p of (c.produtos||[])){
+    const pls=(p.plataformas||[]).length?p.plataformas:[null],kits=(p.kits||[]).length?p.kits:[null];
+    for(const pl of pls)for(const k of kits)out.push((k&&pl&&ok.get(k)?.[pl])||{p,pl,k,r:null,cor:null});
+  }
+  return out;
+}
+function dashLinhas(c){
+  const all=applyFilter(allDash(c)),dir=ST.dashSort?.dir;
+  return dir?[...all].sort((a,b)=>(dir==='asc'?1:-1)*String(a.p.sku||'').localeCompare(String(b.p.sku||''),'pt-BR',{numeric:true})):all;
+}
+function dashMostraTipoML(){return !ST.filter.plat||['ml','ml_classico','ml_premium'].includes(ST.filter.plat);}
+function dashRowHTML(x){
+  const isML=x.pl==='ml_classico'||x.pl==='ml_premium',po=PLATS.find(p=>p.id===x.pl);
+  const tr='<span style="color:var(--text3)">—</span>';
+  const tipoML=x.pl==='ml_classico'?'Clássico':x.pl==='ml_premium'?'Premium':null;
+  const ini=`<td>${x.p.foto_url?`<img src="${x.p.foto_url}" class="prod-foto"/>`:`<div class="prod-foto-ph">👗</div>`}</td>
+    <td class="mono" style="color:var(--text3)">${x.p.sku||'—'}</td>
+    <td style="font-weight:600">${x.p.nome}</td>
+    <td>${x.pl?`<span class="chip ${isML?'chip-ml':po?.cls||''}">${isML?'Mercado Livre':po?.label||x.pl}</span>`:tr}</td>
+    ${dashMostraTipoML()?`<td>${tipoML?`<span style="font-size:10px;padding:2px 7px;border-radius:20px;background:${x.pl==='ml_classico'?'#fef9c3':'#fef3c7'};color:#713f12;font-weight:500">${tipoML}</span>`:tr}</td>`:''}
+    <td class="mono">${x.k?'K'+x.k.qty:tr}</td>`;
+  if(!x.r){
+    const preco=Number(x.k?.precos?.[x.pl])||0,custo=Number(x.k?.custos?.[x.pl])||0,teste=Number(x.k?.precos_teste?.[x.pl])||0;
+    const falta=!x.pl?'Sem plataforma':!x.k?'Sem kit':!(preco>0)?(custo>0?'Sem preço':'Sem preço e custo'):!(custo>0)?'Sem custo':'Sem taxas';
+    const aviso=`<span style="font-size:10px;padding:2px 7px;border-radius:20px;background:#f3f4f6;color:#4b5563;font-weight:600;white-space:nowrap">${falta}</span>`;
+    const dicaTeste=!(preco>0)&&teste>0?`<div style="font-size:10px;color:var(--text3);margin-top:2px;white-space:nowrap">Teste: R$${teste.toFixed(2)}</div>`:'';
+    return`<tr>${ini}<td class="mono">${preco>0?'R$'+preco.toFixed(2):aviso+dicaTeste}</td><td class="mono">${custo>0?'R$'+custo.toFixed(2):tr}</td><td>${preco>0?aviso:tr}</td><td>${tr}</td><td>${tr}</td><td>${tr}</td></tr>`;
+  }
+  const linha=(d,perc)=>d.val>0?`<div class="tip-row"><span>${d.n} ${perc?`(${d.v.toFixed(1)}%)`:''}</span><span>R$${d.val.toFixed(2)}</span></div>`:'';
+  const tip=x.r.percDetail.map(d=>linha(d,true)).join('')+x.r.fixaDetail.map(d=>linha(d,false)).join('')+`<div class="tip-row"><span>Total</span><span>R$${x.r.tax.toFixed(2)}</span></div>`;
+  return`<tr>${ini}
+    <td class="mono">R$${x.r.preco.toFixed(2)}</td>
+    <td class="mono">R$${x.r.custo.toFixed(2)}</td>
+    <td><div class="tip-wrap" onmouseenter="positionTip(event)"><span class="mono" style="color:var(--text3);border-bottom:1px dashed var(--text3)">R$${x.r.tax.toFixed(2)}</span><div class="tip">${tip}</div></div></td>
+    <td><span class="lv lv-${x.cor}">R$${x.r.lucro.toFixed(2)}</span></td>
+    <td class="mono" style="color:var(--text3)">R$${(x.r.lucro/x.k.qty).toFixed(2)}</td>
+    <td><span class="lv lv-${x.cor}">${x.r.margem.toFixed(1)}%</span></td></tr>`;
+}
 function applyFilter(arr){
   const{sku,plat}=ST.filter;
   return arr.filter(x=>{
@@ -718,14 +761,8 @@ function onFilterInput(v,prefix){
   const t=ST.tab;
   const c=gc();if(!c)return;
   if(t==='dashboard'){
-    const allFull=allRes(c);const all=applyFilter(allFull);
     const tbody=document.querySelector('#content .data-table tbody');
-    if(tbody){const po2=x=>{const po=PLATS.find(p=>p.id===x.pl);return po;};
-      tbody.innerHTML=all.map(x=>{const po=po2(x);
-        const tipContent=[...x.r.percDetail,...x.r.fixaDetail].filter(d=>d.val>0).map(d=>{const isP=x.r.percDetail.includes(d);return`<div class="tip-row"><span>${d.n} ${isP?`(${d.v.toFixed(1)}%)`:''}</span><span>R$${d.val.toFixed(2)}</span></div>`;}).join('')+`<div class="tip-row"><span>Total</span><span>R$${x.r.tax.toFixed(2)}</span></div>`;
-        return`<tr><td>${x.p.foto_url?`<img src="${x.p.foto_url}" class="prod-foto"/>`:`<div class="prod-foto-ph">👗</div>`}</td><td class="mono" style="color:var(--text3)">${x.p.sku||'—'}</td><td style="font-weight:600">${x.p.nome}</td><td><span class="chip ${po?.cls}">${po?.label||x.pl}</span></td><td class="mono">K${x.k.qty}</td><td class="mono">R$${x.r.preco.toFixed(2)}</td><td class="mono">R$${x.r.custo.toFixed(2)}</td><td><div class="tip-wrap" onmouseenter="positionTip(event)"><span class="mono" style="color:var(--text3);border-bottom:1px dashed var(--text3)">R$${x.r.tax.toFixed(2)}</span><div class="tip">${tipContent}</div></div></td><td><span class="lv lv-${x.cor}">R$${x.r.lucro.toFixed(2)}</span></td><td class="mono" style="color:var(--text3)">R$${(x.r.lucro/x.k.qty).toFixed(2)}</td><td><span class="lv lv-${x.cor}">${x.r.margem.toFixed(1)}%</span></td></tr>`;
-      }).join('');
-    }
+    if(tbody) tbody.innerHTML=dashLinhas(c).map(dashRowHTML).join('');
   } else {renderTab();setTimeout(()=>{const el=document.getElementById('filter-sku-'+prefix);if(el){el.focus();el.setSelectionRange(v.length,v.length);}},0);}
 }
 function bestR(p,c){let best=null,bc=null;const pri={g:2,r:1};const tipoP=tipoDoProduto(p);for(const pl of(p.plataformas||[]))for(const k of(p.kits||[])){const r=calcR(k.precos?.[pl],k.custos?.[pl],pl,txK(c.taxas,k,pl),k.peso_kg||0,k.qty);if(r){const co=cor(r,k.qty,c,getCurvaProduto(p,pl,k.qty),tipoP,pl);if(!best||(pri[co]||0)>(pri[bc]||0)){best=r;bc=co;}}}return{r:best,cor:bc};}
@@ -825,20 +862,21 @@ function updateSearch(){
 
 function renderDash(c){
   const allFull=allRes(c);
-  if(!allFull.length)return`<div class="empty"><div style="font-size:32px;opacity:.3;margin-bottom:12px">📊</div><div style="font-size:13px;font-weight:500;color:var(--text2)">Sem dados</div></div>`;
+  const linhas=dashLinhas(c),totLinhas=allDash(c).length,incompletas=linhas.filter(x=>!x.r).length;
+  if(!totLinhas)return`<div class="empty"><div style="font-size:32px;opacity:.3;margin-bottom:12px">📊</div><div style="font-size:13px;font-weight:500;color:var(--text2)">Sem dados</div></div>`;
   const all0=applyFilter(allFull);
   const dashDir=ST.dashSort?.dir||null;
-  const all=dashDir?[...all0].sort((a,b)=>(dashDir==='asc'?1:-1)*String(a.p.sku||'').localeCompare(String(b.p.sku||''),'pt-BR',{numeric:true})):all0;
+  const all=all0;
   const setaDashSku=dashDir==='asc'?'↑':dashDir==='desc'?'↓':'↕';
   // KPIs baseados no filtro ativo
   const base=all.length?all:allFull;
   const total=base.length,verm=base.filter(x=>x.cor==='r').length,grn=base.filter(x=>x.cor==='g').length;
-  const avgM=base.reduce((s,x)=>s+x.r.margem,0)/base.length;
+  const avgM=base.length?base.reduce((s,x)=>s+x.r.margem,0)/base.length:0;
   const prej=base.filter(x=>x.r.lucro<0);
   const prejPorProd={};for(const x of prej){const id=x.p.id;if(!prejPorProd[id])prejPorProd[id]={p:x.p,items:[]};prejPorProd[id].items.push(x);}
   // ML unificado: agrupar ml_classico e ml_premium como "Mercado Livre" com coluna extra
   const hasMLFilter=ST.filter.plat==='ml_classico'||ST.filter.plat==='ml_premium'||ST.filter.plat==='ml';
-  const showMLTipo=!ST.filter.plat||hasMLFilter; // mostrar coluna tipo ML quando não filtrado ou filtrado em ML
+  const showMLTipo=dashMostraTipoML(); // mostrar coluna tipo ML quando não filtrado ou filtrado em ML
   const platLabel=(pl)=>pl==='ml_classico'||pl==='ml_premium'||pl==='ml'?'Mercado Livre':PLATS.find(p=>p.id===pl)?.label||pl;
   const platCls=(pl)=>pl==='ml_classico'||pl==='ml_premium'||pl==='ml'?'chip-ml':PLATS.find(p=>p.id===pl)?.cls||'';
   const mlTipo=(pl)=>pl==='ml_classico'?'Clássico':pl==='ml_premium'?'Premium':null;
@@ -852,34 +890,13 @@ function renderDash(c){
   <div class="kpi-grid">
     <div class="kpi ${verm>0?'danger':'success'}"><div class="kpi-label">Oportunidades de ajuste${filterLabel}</div><div class="kpi-val">${verm}</div><div class="kpi-sub">de ${total} combinações</div></div>
     <div class="kpi ${avgM<5?'warn':avgM>=10?'success':''}"><div class="kpi-label">Margem média${filterLabel}</div><div class="kpi-val">${avgM.toFixed(1)}%</div><div class="kpi-sub">sobre preço de venda</div></div>
-    <div class="kpi ${grn<total/2?'warn':'success'}"><div class="kpi-label">No verde${filterLabel}</div><div class="kpi-val">${grn}</div><div class="kpi-sub">${Math.round(grn/total*100)}% do total</div></div>
+    <div class="kpi ${grn<total/2?'warn':'success'}"><div class="kpi-label">No verde${filterLabel}</div><div class="kpi-val">${grn}</div><div class="kpi-sub">${total?Math.round(grn/total*100):0}% do total</div></div>
     <div class="kpi"><div class="kpi-label">Produtos</div><div class="kpi-val">${c.produtos.length}</div><div class="kpi-sub">${[...new Set(all.map(x=>x.pl))].length} plataformas</div></div>
   </div>
-  <div class="sec"><div class="sec-head"><div class="sec-title">Todos os produtos ${all.length!==allFull.length?`<span class="badge badge-gray" style="margin-left:6px">${all.length} filtrados</span>`:''}</div><div class="sec-line"></div></div>
+  <div class="sec"><div class="sec-head"><div class="sec-title">Todos os produtos ${linhas.length!==totLinhas?`<span class="badge badge-gray" style="margin-left:6px">${linhas.length} filtrados</span>`:''}${incompletas?`<span class="badge badge-gray" style="margin-left:6px" title="Aparecem na lista, mas não entram na margem média nem nos outros indicadores">${incompletas} com cadastro incompleto</span>`:''}</div><div class="sec-line"></div></div>
     <div class="table-scroll"><table class="data-table">
       <thead><tr><th></th><th style="cursor:pointer;user-select:none" onclick="ST.dashSort={dir:ST.dashSort?.dir==='asc'?'desc':'asc'};renderTab()" title="Ordenar por SKU (crescente/decrescente)">SKU <span style="opacity:.6">${setaDashSku}</span></th><th>Produto</th><th>Plataforma</th>${showMLTipo?'<th>Tipo ML</th>':''}<th>Kit</th><th>Preço</th><th>Custo</th><th>Total Taxas</th><th>Lucro R$</th><th>R$/peça</th><th>Margem %</th></tr></thead>
-      <tbody>${all.map(x=>{
-        const tipContent=x.r.percDetail&&x.r.fixaDetail?
-          [...x.r.percDetail,...x.r.fixaDetail].filter(d=>d.val>0).map(d=>{
-            const isPerc=x.r.percDetail.includes(d);
-            return`<div class="tip-row"><span>${d.n} ${isPerc?`(${d.v.toFixed(1)}%)`:''}</span><span>R$${d.val.toFixed(2)}</span></div>`;
-          }).join('')+`<div class="tip-row"><span>Total</span><span>R$${x.r.tax.toFixed(2)}</span></div>`:'';
-        const tipoML=mlTipo(x.pl);
-        return`<tr>
-          <td>${x.p.foto_url?`<img src="${x.p.foto_url}" class="prod-foto"/>`:`<div class="prod-foto-ph">👗</div>`}</td>
-          <td class="mono" style="color:var(--text3)">${x.p.sku||'—'}</td>
-          <td style="font-weight:600">${x.p.nome}</td>
-          <td><span class="chip ${platCls(x.pl)}">${platLabel(x.pl)}</span></td>
-          ${showMLTipo?`<td>${tipoML?`<span style="font-size:10px;padding:2px 7px;border-radius:20px;background:${x.pl==='ml_classico'?'#fef9c3':'#fef3c7'};color:#713f12;font-weight:500">${tipoML}</span>`:'<span style="color:var(--text3)">—</span>'}</td>`:''}
-          <td class="mono">K${x.k.qty}</td>
-          <td class="mono">R$${x.r.preco.toFixed(2)}</td>
-          <td class="mono">R$${x.r.custo.toFixed(2)}</td>
-          <td><div class="tip-wrap" onmouseenter="positionTip(event)"><span class="mono" style="color:var(--text3);border-bottom:1px dashed var(--text3)">R$${x.r.tax.toFixed(2)}</span><div class="tip">${tipContent}</div></div></td>
-          <td><span class="lv lv-${x.cor}">R$${x.r.lucro.toFixed(2)}</span></td>
-          <td class="mono" style="color:var(--text3)">R$${(x.r.lucro/x.k.qty).toFixed(2)}</td>
-          <td><span class="lv lv-${x.cor}">${x.r.margem.toFixed(1)}%</span></td>
-        </tr>`;
-      }).join('')}</tbody>
+      <tbody>${linhas.map(dashRowHTML).join('')}</tbody>
     </table></div>
   </div>
   ${prej.length?`<div class="sec"><div class="sec-head"><div class="sec-title" style="color:var(--danger)">🔧 Oportunidades de ajuste (${Object.keys(prejPorProd).length})</div><div class="sec-line"></div></div>
